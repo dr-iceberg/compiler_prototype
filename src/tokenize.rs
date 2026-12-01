@@ -230,6 +230,7 @@ impl<'a> Lexer<'a> {
                     #[allow(clippy::while_let_on_iterator)]
                     while let Some((_, ch3)) = chars.next() {
                         if ch3 == '\n' {
+                            self.line += 1;
                             break;
                         }
                     }
