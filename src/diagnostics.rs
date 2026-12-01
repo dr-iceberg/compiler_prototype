@@ -6,7 +6,7 @@ pub struct Span {
 
 impl Span {
     pub fn new_single_char(pos: usize) -> Self {
-        Self::new(pos, pos)
+        Self::new(pos, pos + 1)
     }
 
     pub fn new(start: usize, end: usize) -> Self {

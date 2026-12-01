@@ -114,7 +114,7 @@ impl Token {
     pub fn lexeme<'a>(&self, source: &'a str) -> &'a str {
         let start = self.span.start() as usize;
         let end = self.span.end() as usize;
-        &source[start..=end]
+        &source[start..end]
     }
     pub fn pos(&self) -> u32 {
         self.span.start()
@@ -168,7 +168,7 @@ impl<'a> Lexer<'a> {
                 }
             } else if ch == '=' {
                 if let Some(&(pos2, '=')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::EqualEqual, Span::new(pos, pos2)));
+                    tokens.push(Token::new(TokenType::EqualEqual, Span::new(pos, pos2 + 1)));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Equal, Span::new_single_char(pos)));
@@ -177,7 +177,7 @@ impl<'a> Lexer<'a> {
                 tokens.push(Token::new(TokenType::Plus, Span::new_single_char(pos)));
             } else if ch == '-' {
                 if let Some(&(pos2, '>')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::ArrowRight, Span::new(pos, pos2)));
+                    tokens.push(Token::new(TokenType::ArrowRight, Span::new(pos, pos2 + 1)));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Minus, Span::new_single_char(pos)));
@@ -194,7 +194,7 @@ impl<'a> Lexer<'a> {
                 tokens.push(Token::new(TokenType::Dot, Span::new_single_char(pos)));
             } else if ch == '!' {
                 if let Some(&(pos2, '=')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::BangEqual, Span::new(pos, pos2)));
+                    tokens.push(Token::new(TokenType::BangEqual, Span::new(pos, pos2 + 1)));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Bang, Span::new_single_char(pos)));
@@ -209,14 +209,14 @@ impl<'a> Lexer<'a> {
                 tokens.push(Token::new(TokenType::RBrace, Span::new_single_char(pos)));
             } else if ch == '<' {
                 if let Some(&(pos2, '=')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::LessEqual, Span::new(pos, pos2)));
+                    tokens.push(Token::new(TokenType::LessEqual, Span::new(pos, pos2 + 1)));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Less, Span::new_single_char(pos)));
                 }
             } else if ch == '>' {
                 if let Some(&(pos2, '=')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::GreaterEqual, Span::new(pos, pos2)));
+                    tokens.push(Token::new(TokenType::GreaterEqual, Span::new(pos, pos2 + 1)));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Greater, Span::new_single_char(pos)));
@@ -258,15 +258,14 @@ impl<'a> Lexer<'a> {
         chars: &mut Peekable<CharIndices>,
     ) -> Result<Token, LexerError> {
         let mut st = String::from(ch);
-        let mut pos2 = pos;
+        let mut end = self.source_file.source().len();
 
         while let Some(&(p, next)) = chars.peek() {
             if next.is_alphanumeric() || next == '_' {
                 st.push(next);
                 chars.next();
             } else {
-                //return Err(LexerError::UnexepectedChar(self.line, next));
-                pos2 = p - 1; // p - 1 because we are at the next character
+                end = p;
                 break;
             }
         }
@@ -315,7 +314,7 @@ impl<'a> Lexer<'a> {
             }
         };
 
-        Ok(Token::new(ty, Span::new(pos, pos2)))
+        Ok(Token::new(ty, Span::new(pos, end)))
     }
 
     fn read_num(
@@ -326,7 +325,7 @@ impl<'a> Lexer<'a> {
     ) -> Result<Token, LexerError> {
         let mut s = String::from(ch);
         let mut dot = false;
-        let mut pos2 = pos;
+        let mut end = self.source_file.source().len();
 
         while let Some(&(p, next)) = chars.peek() {
             if next == '.' {
@@ -341,8 +340,7 @@ impl<'a> Lexer<'a> {
                 s.push(next);
                 chars.next();
             } else {
-                //return Err(LexerError::UnexepectedChar(self.line, next));
-                pos2 = p - 1; // p - 1 because we are at the next character
+                end = p;
                 break;
             }
         }
@@ -355,7 +353,7 @@ impl<'a> Lexer<'a> {
             }
         };
 
-        Ok(Token::new(ty, Span::new(pos, pos2)))
+        Ok(Token::new(ty, Span::new(pos, end)))
     }
 }
 
