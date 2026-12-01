@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                             for err in errors {
                                 eprintln!("Semantic error: {err}");
                             }
-                            return Ok(());
+                            std::process::exit(1);
                         }
                     }
                 }
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     for err in errors {
                         eprintln!("Parser error: {err}");
                     }
-                    return Ok(());
+                    std::process::exit(1);
                 }
             }
         }
@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             for err in errors {
                 eprintln!("Lexer error: {err}");
             }
-            return Ok(());
+            std::process::exit(1);
         }
     };
 
