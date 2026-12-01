@@ -378,3 +378,59 @@ impl Display for LexerError {
 }
 
 impl Error for LexerError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tokenizes_lookahead_operators_at_eof() {
+        let cases = [
+            ("=", TokenType::Equal),
+            ("-", TokenType::Minus),
+            ("!", TokenType::Bang),
+            ("<", TokenType::Less),
+            (">", TokenType::Greater),
+            ("/", TokenType::ForwardSlash),
+        ];
+
+        for (src, expected) in cases {
+            let file = SourceFile::from_string(src.to_string());
+            let mut lexer = Lexer::new(&file);
+            let tokens = lexer.tokenize().expect("expected valid token at EOF");
+            assert_eq!(tokens.len(), 1, "for input {src:?}");
+            assert_eq!(tokens[0].ty, expected, "for input {src:?}");
+            assert_eq!(tokens[0].lexeme(file.source()), src);
+        }
+    }
+
+    #[test]
+    fn tokenizes_identifiers_and_numbers_at_eof_and_with_utf8() {
+        let file = SourceFile::from_string("foo 123 4.5 bar".to_string());
+        let mut lexer = Lexer::new(&file);
+        let tokens = lexer.tokenize().unwrap();
+        let lexemes: Vec<&str> = tokens.iter().map(|t| t.lexeme(file.source())).collect();
+        assert_eq!(lexemes, vec!["foo", "123", "4.5", "bar"]);
+
+        let utf8_file = SourceFile::from_string("aółć=1".to_string());
+        let mut utf8_lexer = Lexer::new(&utf8_file);
+        let utf8_tokens = utf8_lexer.tokenize().unwrap();
+        let utf8_lexemes: Vec<&str> = utf8_tokens
+            .iter()
+            .map(|t| t.lexeme(utf8_file.source()))
+            .collect();
+        assert_eq!(utf8_lexemes, vec!["aółć", "=", "1"]);
+    }
+
+    #[test]
+    fn tracks_line_numbers_across_comments() {
+        let file = SourceFile::from_string("// comment\n@".to_string());
+        let mut lexer = Lexer::new(&file);
+        let errs = lexer.tokenize().unwrap_err();
+        assert_eq!(errs.len(), 1);
+        match errs[0] {
+            LexerError::UnexepectedChar(line, '@') => assert_eq!(line, 2),
+            ref other => panic!("unexpected error: {other}"),
+        }
+    }
+}
