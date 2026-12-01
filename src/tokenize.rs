@@ -167,24 +167,20 @@ impl<'a> Lexer<'a> {
                     }
                 }
             } else if ch == '=' {
-                if let Some(&(pos2, ch2)) = chars.peek() {
-                    if ch2 == '=' {
-                        tokens.push(Token::new(TokenType::EqualEqual, Span::new(pos, pos2)));
-                        chars.next();
-                    } else {
-                        tokens.push(Token::new(TokenType::Equal, Span::new_single_char(pos)));
-                    }
+                if let Some(&(pos2, '=')) = chars.peek() {
+                    tokens.push(Token::new(TokenType::EqualEqual, Span::new(pos, pos2)));
+                    chars.next();
+                } else {
+                    tokens.push(Token::new(TokenType::Equal, Span::new_single_char(pos)));
                 }
             } else if ch == '+' {
                 tokens.push(Token::new(TokenType::Plus, Span::new_single_char(pos)));
             } else if ch == '-' {
-                if let Some(&(pos2, ch2)) = chars.peek() {
-                    if ch2 == '>' {
-                        tokens.push(Token::new(TokenType::ArrowRight, Span::new(pos, pos2)));
-                        chars.next();
-                    } else {
-                        tokens.push(Token::new(TokenType::Minus, Span::new_single_char(pos)));
-                    }
+                if let Some(&(pos2, '>')) = chars.peek() {
+                    tokens.push(Token::new(TokenType::ArrowRight, Span::new(pos, pos2)));
+                    chars.next();
+                } else {
+                    tokens.push(Token::new(TokenType::Minus, Span::new_single_char(pos)));
                 }
             } else if ch == '*' {
                 tokens.push(Token::new(TokenType::Asterisk, Span::new_single_char(pos)));
@@ -197,13 +193,11 @@ impl<'a> Lexer<'a> {
             } else if ch == '.' {
                 tokens.push(Token::new(TokenType::Dot, Span::new_single_char(pos)));
             } else if ch == '!' {
-                if let Some(&(pos2, ch2)) = chars.peek() {
-                    if ch2 == '=' {
-                        tokens.push(Token::new(TokenType::BangEqual, Span::new(pos, pos2)));
-                        chars.next();
-                    } else {
-                        tokens.push(Token::new(TokenType::Bang, Span::new_single_char(pos)));
-                    }
+                if let Some(&(pos2, '=')) = chars.peek() {
+                    tokens.push(Token::new(TokenType::BangEqual, Span::new(pos, pos2)));
+                    chars.next();
+                } else {
+                    tokens.push(Token::new(TokenType::Bang, Span::new_single_char(pos)));
                 }
             } else if ch == '(' {
                 tokens.push(Token::new(TokenType::LPar, Span::new_single_char(pos)));
@@ -214,42 +208,36 @@ impl<'a> Lexer<'a> {
             } else if ch == '}' {
                 tokens.push(Token::new(TokenType::RBrace, Span::new_single_char(pos)));
             } else if ch == '<' {
-                if let Some(&(pos2, ch2)) = chars.peek() {
-                    if ch2 == '=' {
-                        tokens.push(Token::new(TokenType::LessEqual, Span::new(pos, pos2)));
-                        chars.next();
-                    } else {
-                        tokens.push(Token::new(TokenType::Less, Span::new_single_char(pos)));
-                    }
+                if let Some(&(pos2, '=')) = chars.peek() {
+                    tokens.push(Token::new(TokenType::LessEqual, Span::new(pos, pos2)));
+                    chars.next();
+                } else {
+                    tokens.push(Token::new(TokenType::Less, Span::new_single_char(pos)));
                 }
             } else if ch == '>' {
-                if let Some(&(pos2, ch2)) = chars.peek() {
-                    if ch2 == '=' {
-                        tokens.push(Token::new(TokenType::GreaterEqual, Span::new(pos, pos2)));
-                        chars.next();
-                    } else {
-                        tokens.push(Token::new(TokenType::Greater, Span::new_single_char(pos)));
-                    }
+                if let Some(&(pos2, '=')) = chars.peek() {
+                    tokens.push(Token::new(TokenType::GreaterEqual, Span::new(pos, pos2)));
+                    chars.next();
+                } else {
+                    tokens.push(Token::new(TokenType::Greater, Span::new_single_char(pos)));
                 }
             } else if ch == '\n' {
                 self.line += 1;
             } else if ch == '\r' || ch == ' ' || ch == '\t' {
             } else if ch == '/' {
-                if let Some(&(_, ch2)) = chars.peek() {
+                if let Some(&(_, '/')) = chars.peek() {
                     // comment handling
-                    if ch2 == '/' {
-                        #[allow(clippy::while_let_on_iterator)]
-                        while let Some((_, ch3)) = chars.next() {
-                            if ch3 == '\n' {
-                                break;
-                            }
+                    #[allow(clippy::while_let_on_iterator)]
+                    while let Some((_, ch3)) = chars.next() {
+                        if ch3 == '\n' {
+                            break;
                         }
-                    } else {
-                        tokens.push(Token::new(
-                            TokenType::ForwardSlash,
-                            Span::new_single_char(pos),
-                        ));
                     }
+                } else {
+                    tokens.push(Token::new(
+                        TokenType::ForwardSlash,
+                        Span::new_single_char(pos),
+                    ));
                 }
             } else {
                 errors.push(LexerError::UnexepectedChar(self.line, ch));
