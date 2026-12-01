@@ -7,29 +7,35 @@ use std::{collections::HashMap, error::Error, fmt::Display};
 
 use crate::grammar::{BinOp, Decl, ExprKind, Function, Literal, Program, Stmt, Type, UnaryOp};
 
-/// Scope holds symbol names (`String`) and corresponding `NodeId`'s
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Symbol {
+    Variable(NodeId),
+    Function(NodeId),
+}
+
+/// Scope holds symbol names (`String`) and corresponding `Symbol` entries
 #[derive(Debug, Clone, Default)]
 pub struct Scope {
-    symbols: HashMap<String, NodeId>,
+    symbols: HashMap<String, Symbol>,
 }
 
 impl Scope {
     /// Adds a symbol to scope. If a symbol with that name already exists
     /// it returns a `SemanticError` and doesn't do anything.
-    pub fn add_symbol(&mut self, name: String, id: NodeId) -> Result<(), SemanticError> {
+    pub fn add_symbol(&mut self, name: String, symbol: Symbol) -> Result<(), SemanticError> {
         if self.symbols.contains_key(&name) {
             return Err(SemanticError::SymbolDefinedMultipleTimes(name));
         }
-        self.symbols.insert(name, id);
+        self.symbols.insert(name, symbol);
         Ok(())
     }
 
     /// Same as `add_symbol` but allows shadowing
-    pub fn add_symbol_shadow(&mut self, name: String, id: NodeId) {
-        self.symbols.insert(name, id);
+    pub fn add_symbol_shadow(&mut self, name: String, symbol: Symbol) {
+        self.symbols.insert(name, symbol);
     }
 
-    pub fn get_symbol(&self, name: &str) -> Option<&NodeId> {
+    pub fn get_symbol(&self, name: &str) -> Option<&Symbol> {
         self.symbols.get(name)
     }
 
@@ -38,7 +44,7 @@ impl Scope {
         params: &[Parameter],
     ) -> Result<(), SemanticError> {
         for param in params {
-            self.add_symbol(param.name.clone(), param.id)?;
+            self.add_symbol(param.name.clone(), Symbol::Variable(param.id))?;
         }
         Ok(())
     }
@@ -72,7 +78,7 @@ impl SemanticAnalyzer {
                 DeclKind::Function(function) => {
                     if let Err(error) = self
                         .get_current_scope()
-                        .add_symbol(function.name.clone(), function.id)
+                        .add_symbol(function.name.clone(), Symbol::Function(function.id))
                     {
                         errors.push(error);
                     }
@@ -102,10 +108,10 @@ impl SemanticAnalyzer {
         self.scopes.last_mut().expect("Could not retrieve a scope")
     }
 
-    fn resolve_symbol(&self, name: &str) -> Option<&NodeId> {
+    fn resolve_symbol(&self, name: &str) -> Option<&Symbol> {
         for scope in self.scopes.iter().rev() {
-            if let Some(id) = scope.get_symbol(name) {
-                return Some(id);
+            if let Some(symbol) = scope.get_symbol(name) {
+                return Some(symbol);
             }
         }
         None
@@ -113,7 +119,7 @@ impl SemanticAnalyzer {
 
     fn add_variable(&mut self, id: NodeId, name: String, ty: Type) {
         let scope = self.get_current_scope();
-        scope.add_symbol_shadow(name, id);
+        scope.add_symbol_shadow(name, Symbol::Variable(id));
         self.semantic_info.add_type(id, ty);
     }
 
@@ -302,35 +308,39 @@ impl SemanticAnalyzer {
                     },
                 }
             }
-            ExprKind::Identifier { id, name } => {
-                let resolved_id = self.resolve_symbol(name);
-                if let Some(resolved_id) = resolved_id {
+            ExprKind::Identifier { id, name } => match self.resolve_symbol(name) {
+                Some(Symbol::Variable(resolved_id)) => {
+                    let resolved_id = *resolved_id;
                     let ty = self
                         .semantic_info
-                        .get_type(resolved_id)
+                        .get_type(&resolved_id)
                         .expect("Could not resolve symbol")
                         .clone();
-                    self.semantic_info.add_resolved_symbol(*id, *resolved_id);
+                    self.semantic_info.add_resolved_symbol(*id, resolved_id);
                     ty
-                } else {
+                }
+                Some(Symbol::Function(_)) | None => {
                     return Err(SemanticError::UnknownVariableInExpr(
                         name.clone(),
                         expr.kind.clone(),
                     ));
                 }
-            }
+            },
             ExprKind::Call { id, name, args } => {
                 //todo!("Check if provided argument types match the function argument types")
                 let mut arg_types: Vec<Type> = Vec::new();
                 for arg in args {
                     arg_types.push(self.infer_expr_type(arg)?);
                 }
-                let resolved_id = self
-                    .resolve_symbol(name)
-                    .ok_or(SemanticError::SymbolNotDefined(name.clone()))?;
+                let resolved_id = match self.resolve_symbol(name) {
+                    Some(Symbol::Function(resolved_id)) => *resolved_id,
+                    Some(Symbol::Variable(_)) | None => {
+                        return Err(SemanticError::SymbolNotDefined(name.clone()));
+                    }
+                };
                 let function_sig = self
                     .semantic_info
-                    .get_function_signature(resolved_id)
+                    .get_function_signature(&resolved_id)
                     .expect("Could not retrieve function signature");
                 let ty = function_sig.return_type.clone();
                 let expected_arg_count = function_sig.params.len();
@@ -345,7 +355,7 @@ impl SemanticAnalyzer {
                             ));
                         }
                     }
-                    self.semantic_info.add_resolved_symbol(*id, *resolved_id);
+                    self.semantic_info.add_resolved_symbol(*id, resolved_id);
                     ty
                 } else {
                     return Err(SemanticError::InvalidNumberOfFunctionArguments(
@@ -453,3 +463,36 @@ impl Display for SemanticError {
 }
 
 impl Error for SemanticError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{file::SourceFile, parser::Parser, tokenize::Lexer};
+
+    fn analyze_source(src: &str) -> Result<SemanticInfo, Vec<SemanticError>> {
+        let file = SourceFile::from_string(src.to_string());
+        let tokens = Lexer::new(&file).tokenize().expect("lexing failed");
+        let program = Parser::new(tokens, &file)
+            .parse_program()
+            .expect("parsing failed");
+        SemanticAnalyzer::default().check_program(&program)
+    }
+
+    #[test]
+    fn calling_variable_returns_semantic_error_instead_of_panicking() {
+        let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { let foo = 1; return foo(); }");
+        assert!(matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::SymbolNotDefined(_)])));
+    }
+
+    #[test]
+    fn using_function_as_variable_returns_semantic_error_instead_of_panicking() {
+        let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { return foo; }");
+        assert!(matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::UnknownVariableInExpr(_, _)])));
+    }
+
+    #[test]
+    fn local_variable_can_shadow_function_name_when_used_as_variable() {
+        let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { let foo = 2; return foo; }");
+        assert!(res.is_ok());
+    }
+}
