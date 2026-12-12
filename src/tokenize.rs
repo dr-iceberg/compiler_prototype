@@ -216,7 +216,10 @@ impl<'a> Lexer<'a> {
                 }
             } else if ch == '>' {
                 if let Some(&(pos2, '=')) = chars.peek() {
-                    tokens.push(Token::new(TokenType::GreaterEqual, Span::new(pos, pos2 + 1)));
+                    tokens.push(Token::new(
+                        TokenType::GreaterEqual,
+                        Span::new(pos, pos2 + 1),
+                    ));
                     chars.next();
                 } else {
                     tokens.push(Token::new(TokenType::Greater, Span::new_single_char(pos)));
