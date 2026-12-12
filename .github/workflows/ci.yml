@@ -18,7 +18,11 @@ jobs:
         uses: DeterminateSystems/nix-installer-action@main
 
       - name: Cache Nix store
-        uses: DeterminateSystems/magic-nix-cache-action@main
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: ${{ runner.os }}-nix-${{ hashFiles('**/flake.lock') }}
+          restore-prefixes-first-match: |
+            ${{ runner.os }}-nix-
 
       - name: Cache Cargo target
         uses: Swatinem/rust-cache@v2
