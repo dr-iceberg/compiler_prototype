@@ -480,19 +480,27 @@ mod tests {
 
     #[test]
     fn calling_variable_returns_semantic_error_instead_of_panicking() {
-        let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { let foo = 1; return foo(); }");
-        assert!(matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::SymbolNotDefined(_)])));
+        let res = analyze_source(
+            "fn foo() -> int { return 1; } fn main() -> int { let foo = 1; return foo(); }",
+        );
+        assert!(
+            matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::SymbolNotDefined(_)]))
+        );
     }
 
     #[test]
     fn using_function_as_variable_returns_semantic_error_instead_of_panicking() {
         let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { return foo; }");
-        assert!(matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::UnknownVariableInExpr(_, _)])));
+        assert!(
+            matches!(res, Err(errs) if matches!(errs.as_slice(), [SemanticError::UnknownVariableInExpr(_, _)]))
+        );
     }
 
     #[test]
     fn local_variable_can_shadow_function_name_when_used_as_variable() {
-        let res = analyze_source("fn foo() -> int { return 1; } fn main() -> int { let foo = 2; return foo; }");
+        let res = analyze_source(
+            "fn foo() -> int { return 1; } fn main() -> int { let foo = 2; return foo; }",
+        );
         assert!(res.is_ok());
     }
 }
